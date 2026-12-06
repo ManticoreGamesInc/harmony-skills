@@ -52,7 +52,7 @@ claude plugin validate . --strict
 
 `npm run check:docs` reads sdk.md and fails when a skill calls an SDK function, imports a name, passes an `attach` option or installs a package that sdk.md doesn't document. It also fails on a name from an earlier SDK version that sdk.md no longer documents, and on an argument passed to a call sdk.md documents with none, such as `harmony.open()`. It names the file and line. It reads https://playharmony.ai/developers/sdk.md by default; to check against a saved copy (or while that page isn't reachable), pass its path: `npm run check:docs -- path/to/sdk.md`.
 
-`npm test` runs the tests for the peer-to-peer room module (`skills/harmony-p2p-multiplayer/scripts/`).
+`npm test` runs the tests for the scripts in `scripts/` and for the peer-to-peer room module (`skills/harmony-p2p-multiplayer/scripts/`).
 
 `claude plugin validate` checks the plugin manifest, if you use Claude Code. The Agent Skills project also publishes a reference validator (see [agentskills.io](https://agentskills.io/specification)); `npm run check:skills` covers the same frontmatter rules.
 
