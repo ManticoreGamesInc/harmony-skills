@@ -35,6 +35,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXAMPLE, FILES, fixtureScript } from "./build_eval_fixtures.mjs";
+import { VERDICT_INSTRUCTION, parseVerdict } from "./judge_verdict.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));   // handles spaces and drive letters
 const EVALS = join(ROOT, "evals");
@@ -305,16 +306,25 @@ function judge(criteria, run) {
 		"\n\nThe agent's final reply:\n" + run.lastMessage.slice(0, 6000) +
 		"\n\nFiles it created or changed: " + run.created.join(", ") +
 		"\n\nCode it wrote (excerpts):\n" + codeWritten(run).slice(0, 12000) +
-		"\n\nAnswer with exactly PASS or FAIL on the first line, then one sentence why.";
+		"\n\n" + VERDICT_INSTRUCTION;
 	// The judge reads text the agent wrote, so it gets no tools at all and its own empty folder.
 	const cwd = mkdtempSync(join(tmpdir(), "harmony-eval-judge-"));
 	const result = spawnSync("claude", ["-p", prompt, "--model", "haiku", "--max-turns", "1", "--tools", "", "--setting-sources", "project", ...LOCKDOWN], { cwd, encoding: "utf8", input: "" });
-	const verdict = (result.stdout ?? "").trim();
-	run.verdicts.push(verdict);
-	return /^\s*PASS/i.test(verdict);
+	const output = (result.stdout ?? "").trim();
+	const parsed = parseVerdict(output);
+	run.verdicts.push({ output, ...parsed });
+	return parsed.error ? { pass: false, problem: parsed.error } : { pass: parsed.verdict === "PASS" };
 }
 
+// Returns { pass, problem }; problem says why a grader couldn't score the run.
 function grade(g, run) {
+	if (g.type === "llm") {
+		return judge(g.criteria, run);
+	}
+	return { pass: gradeMechanically(g, run) };
+}
+
+function gradeMechanically(g, run) {
 	if (g.type === "tool_used") {
 		const re = new RegExp(g.input_match ?? ".");
 		const count = run.tools.filter((t) => t.name === g.tool && re.test(JSON.stringify(t.input))).length;
@@ -338,9 +348,6 @@ function grade(g, run) {
 		const re = globToRegExp(g.path);
 		const any = run.created.some((f) => re.test(f));
 		return g.exists === false ? !any : any;
-	}
-	if (g.type === "llm") {
-		return judge(g.criteria, run);
 	}
 	return true;
 }
@@ -378,7 +385,17 @@ async function main() {
 				continue;
 			}
 			run.verdicts = [];
-			const failed = c.graders.filter((g) => !grade(g, run)).map((g) => g.file.replace(/\.md$/, ""));
+			const failed = [];
+			for (const g of c.graders) {
+				const { pass, problem } = grade(g, run);
+				const name = g.file.replace(/\.md$/, "");
+				if (problem) {
+					console.error("\n" + c.name + ": " + name + ": " + problem);
+				}
+				if (!pass) {
+					failed.push(problem ? name + " (" + problem + ")" : name);
+				}
+			}
 			// Keep what happened next to the run's files, for reading a failure later.
 			writeFileSync(join(run.cwd, "_eval_run.json"), JSON.stringify({ case: c.name, failed, lastMessage: run.lastMessage, judge: run.verdicts, created: run.created }, null, 2));
 			const loaded = run.tools.filter((t) => t.name === "Skill").map((t) => t.input.skill).join(", ") || "(none)";
