@@ -25,8 +25,10 @@ hm tokens create --name 'release CI' --actions versions:upload
 
 - **Fewest actions.** `versions:upload` uploads a version without making it live, including the
   texts, release notes and media saved with that build. `games:edit` is needed only for a save
-  that sends no build, such as `hm games edit`. Add `feedback:write` when an upload changes the feedback
-  setting, and `versions:publish` only if the job itself makes versions live. Every per-game action includes reading the game.
+  that sends no build and changes content or media, such as `hm games edit`. Add
+  `feedback:write` when an upload changes the feedback setting, and `versions:publish` only if
+  the job itself makes versions live. Every per-game action includes reading the game, which is
+  all a dry run needs.
   `--expires-in-days` sets when it expires, up to Harmony's maximum.
 - **An unchanged build fails, harmlessly.** When a tag's build is byte-identical to the newest
   ready version (a re-run, or a tag on a docs-only commit), `hm` sends no build, and a save with
