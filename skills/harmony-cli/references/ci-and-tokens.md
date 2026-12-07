@@ -100,8 +100,9 @@ jobs:
           HM_TOKEN: ${{ secrets.HM_TOKEN }}
 ```
 
-- **Install step.** Replace the placeholder with the Linux line for an exact version, read from
-  https://playharmony.ai/developers/cli/install, the page the comment names, so every run gets the same `hm` and the line checks what it downloads; never
+- **Install step.** Replace the placeholder with the Linux line under "Install an exact version"
+  in https://playharmony.ai/developers/cli/install.md, the Markdown version of the page the
+  comment names, so every run gets the same `hm` and the line checks what it downloads; never
   write the line from memory. It installs `hm` for the user into `~/.local/bin`, which the next
   step puts on the job's PATH. If you can't read the page, keep the placeholder, which fails the
   job until it's replaced, and tell the developer to paste the line in.

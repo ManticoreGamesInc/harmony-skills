@@ -16,11 +16,12 @@ out, when `hm` acts as the wrong account or environment, or when it says creator
 1. Run `hm --version`. A version (1.0 or newer) means it's installed; skip to signing in.
 2. If it isn't, ask the developer whether they want `hm`. If not, the work goes through My
    Creations on the Harmony website instead; stop here.
-3. With their yes, read the install lines on https://playharmony.ai/developers/cli/install:
-   one line per shell, each checking what it downloads, and lines for an exact version, for CI.
-   Run the line for the developer's shell. Never write an install line from memory or from
-   another page.
-4. If you can't read the lines (the page needs a browser), give the developer that link and ask
+3. With their yes, read the install lines from https://playharmony.ai/developers/cli/install.md,
+   the Markdown version of the install page: under "Install the newest release", one line per
+   shell (Command Prompt, Windows PowerShell, PowerShell 7, Linux, macOS), each checking what it
+   downloads; under "Install an exact version", the same for a fixed version, for CI. Run the
+   line for the developer's shell. Never write an install line from memory or from another page.
+4. If you can't read it, give the developer https://playharmony.ai/developers/cli/install and ask
    them to run the line for their shell themselves.
 5. Run `hm --version` again. A new shell may be needed before `hm` is on the PATH.
 

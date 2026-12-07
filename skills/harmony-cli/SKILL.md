@@ -22,7 +22,8 @@ The installed `hm` is the reference for everything this skill doesn't cover:
 `hm commands --format json` lists every command with its `risk` and dry-run support. Where this
 skill and `hm` differ, follow `hm`. Harmony's page https://playharmony.ai/developers/cli is for
 people: the common workflows, with a Markdown version at https://playharmony.ai/developers/cli.md.
-The install lines are on https://playharmony.ai/developers/cli/install.
+The install lines are on https://playharmony.ai/developers/cli/install; read them from its
+Markdown version, https://playharmony.ai/developers/cli/install.md.
 
 Getting the build itself ready (relative addresses, packaging, the listing text) is the
 `harmony-publish` skill's work. This skill takes over at the upload.
