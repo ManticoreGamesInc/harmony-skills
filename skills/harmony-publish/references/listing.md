@@ -6,7 +6,9 @@ in the form's order, so the developer fills in the form by copying from it. Writ
 
 Draft every field from what the project shows (its code, README, design notes, the game's own
 title screen and how-to-play), then go through the draft with the developer. The title, the
-description, the platforms and the Players boxes are their call; never submit or upload anything.
+description, the platforms and the Players boxes are their call; never submit or upload anything
+yourself. When the developer uploads with `hm`, the `harmony-cli` skill puts the same values in
+`hm.json`, and the same rules for each field hold.
 
 ## Contents
 - The form, field by field
