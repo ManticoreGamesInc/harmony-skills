@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// check_docs.mjs: checks that every skill names only what the Harmony SDK docs (sdk.md) document.
+// check_docs.mjs: checks that every skill names only what the Harmony SDK docs (sdk.md) document,
+// and runs only the hm commands and options the released hm has.
 //
-//   node scripts/check_docs.mjs [sdk.md path or URL]
-//   npm run check:docs -- [sdk.md path or URL]
+//   node scripts/check_docs.mjs [sdk.md path or URL] [--hm <hm binary>]
+//   npm run check:docs -- [sdk.md path or URL] [--hm <hm binary>]
 //
-// Without an argument it reads HARMONY_SDK_MD, then https://playharmony.ai/developers/sdk.md.
-// Node 18 or newer, no packages. Exit code 0 when every skill passes, 1 on any failure, 2 when
-// sdk.md can't be read or parsed.
+// Without arguments it reads HARMONY_SDK_MD, then https://playharmony.ai/developers/sdk.md, and
+// uses the hm binary HARMONY_HM names, else downloads the newest PROD release into out/hm/ (see
+// hm_source.mjs). Node 18 or newer, no packages. Exit code 0 when every skill passes, 1 on any
+// failure, 2 when sdk.md or hm can't be read, or on an unknown option or --hm without a value.
 //
 // From sdk.md it takes:
 // - the documented calls, from headings such as ### `harmony.auth.getSession(): ...`
@@ -22,18 +24,31 @@
 // - an argument passed to a handle call sdk.md documents with none (harmony.open("friends"))
 // - a retired SDK name that sdk.md no longer documents (attachGameServices, pictureUrl, ...)
 // - an `npm install` of a different Harmony package name
+//
+// From hm it takes its commands, aliases, options and how many arguments each command takes, by
+// running only `hm commands` and `hm help` (see hm_inventory.mjs). In every skill's Markdown code,
+// and in its shell scripts and YAML, it fails on an `hm` invocation of a command hm doesn't have,
+// with more arguments than the command takes, or with an option that is neither the command's nor
+// global (see hm_check.mjs).
 
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkHm, invocations } from "./hm_check.mjs";
+import { readInventory } from "./hm_inventory.mjs";
+import { USAGE, resolveHm, sourceArgs } from "./hm_source.mjs";
 import { readSource } from "./sdk_docs_source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));   // handles spaces and drive letters
 const SKILLS = join(ROOT, "skills");
 const DEFAULT_SOURCE = "https://playharmony.ai/developers/sdk.md";
+const HM_CACHE = join(ROOT, "out", "hm");
+const HM_HOME = join(HM_CACHE, "home");
 // JavaScript in any form, including Unity .jslib and .jspre plugins, plus C# and GDScript, whose
-// bridges hold JavaScript in strings.
-const SCANNED = /\.(md|mjs|js|ts|tsx|jsx|json|jslib|jspre|cs|gd)$/i;
+// bridges hold JavaScript in strings; and shell scripts and CI files, which run hm.
+const SCANNED = /\.(md|mjs|js|ts|tsx|jsx|json|jslib|jspre|cs|gd|sh|ps1|yml|yaml)$/i;
+// Files checked for hm throughout; Markdown is checked in its code only, and other files not at all.
+const COMMAND_FILES = /\.(sh|ps1|yml|yaml)$/i;
 
 // Receivers the skills use for the handle attach resolves to.
 const HANDLE = "(?:harmony|handle|services|gameServices)";
@@ -237,38 +252,90 @@ function checkFile(file, text, docs, findings) {
 	return mentions;
 }
 
-async function main() {
-	const source = process.argv[2] || process.env.HARMONY_SDK_MD || DEFAULT_SOURCE;
-	let docs;
-	try {
-		docs = parseDocs(await readSource(source));
-	} catch (error) {
-		console.error("Can't read the SDK docs from " + source + ": " + error.message);
-		console.error("Pass a path or URL: node scripts/check_docs.mjs <sdk.md>");
-		process.exit(2);
+// Checks one file's hm invocations, and says whether it has any.
+function checkHmFile(file, text, inventory, findings) {
+	const commandFile = COMMAND_FILES.test(file);
+	if (!commandFile && !/\.md$/i.test(file)) {
+		return false;
 	}
-	console.log("sdk.md: " + docs.calls.size + " calls, " + docs.options.size + " attach options" + (docs.pkg ? ", package " + docs.pkg : "") + " (" + source + ")");
+	const name = relative(ROOT, file).split(sep).join("/");
+	for (const problem of checkHm(text, inventory, !commandFile)) {
+		findings.push(name + ":" + lineAt(text, problem.index) + "  " + problem.message);
+	}
+	return invocations(text, !commandFile).length > 0;
+}
+
+// The parsed sdk.md, or null after saying why it can't be read.
+async function readDocs(source) {
+	try {
+		return parseDocs(await readSource(source));
+	} catch (error) {
+		console.error("Can't read sdk.md from " + source + ": " + error.message);
+		console.error("Pass a path or URL: " + USAGE);
+		return null;
+	}
+}
+
+// The hm inventory and where its binary came from, or null after saying why it can't be read.
+async function readHm(named) {
+	let hm;
+	try {
+		hm = await resolveHm({ named, cacheRoot: HM_CACHE, log: (line) => console.log(line) });
+		return { source: hm.source, inventory: await readInventory(hm.binary, HM_HOME) };
+	} catch (error) {
+		console.error("Can't read hm's commands" + (hm ? " from " + hm.binary : "") + ": " + error.message);
+		console.error("Pass a saved hm binary: " + USAGE);
+		return null;
+	}
+}
+
+// Sets the exit code rather than calling process.exit, which aborts on Windows while fetch's
+// connections are still closing.
+async function main() {
+	let named;
+	try {
+		named = sourceArgs(process.argv.slice(2));
+	} catch (error) {
+		console.error(error.message);
+		console.error("Usage: " + USAGE);
+		process.exitCode = 2;
+		return;
+	}
+	const sdkSource = named.sdk || process.env.HARMONY_SDK_MD || DEFAULT_SOURCE;
+	const docs = await readDocs(sdkSource);
+	const hm = docs && await readHm(named.hm);
+	if (!hm) {
+		process.exitCode = 2;
+		return;
+	}
+	const { inventory } = hm;
+	console.log("sdk.md: " + docs.calls.size + " calls, " + docs.options.size + " attach options" + (docs.pkg ? ", package " + docs.pkg : "") + " (" + sdkSource + ")");
+	console.log("hm " + inventory.version + ": " + inventory.commands.size + " commands, " + inventory.globals.size + " global options (" + hm.source + ")");
 
 	const findings = [];
 	const skills = readdirSync(SKILLS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
 	for (const skill of skills) {
 		const dir = join(SKILLS, skill);
 		let mentions = false;
+		let runsHm = false;
 		for (const file of listFiles(dir)) {
 			const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 			if (checkFile(file, text, docs, findings)) {
 				mentions = true;
 			}
+			if (checkHmFile(file, text, inventory, findings)) {
+				runsHm = true;
+			}
 		}
-		console.log((mentions ? "uses SDK  " : "no SDK    ") + skill);
+		console.log((mentions ? "uses SDK  " : "no SDK    ") + (runsHm ? "uses hm  " : "no hm    ") + skill);
 	}
 
 	console.log("");
 	for (const finding of findings) {
 		console.log("FAIL  " + finding);
 	}
-	console.log(findings.length ? findings.length + (findings.length === 1 ? " problem." : " problems.") : "All skills match sdk.md.");
-	process.exit(findings.length ? 1 : 0);
+	console.log(findings.length ? findings.length + (findings.length === 1 ? " problem." : " problems.") : "All skills match sdk.md and hm " + inventory.version + ".");
+	process.exitCode = findings.length ? 1 : 0;
 }
 
 main();

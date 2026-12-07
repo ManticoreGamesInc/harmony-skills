@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "harmony",
-      "description": "Skills for web games on Harmony: making a game from an idea, the Harmony SDK, game engines, menus and HUD, saves and progression, settings, sound and music, 3D models, game feel, phones and controllers, peer-to-peer multiplayer, localization, performance, developer tools, testing, store media, and getting a build ready to upload.",
+      "description": "Skills for web games on Harmony: making a game from an idea, the Harmony SDK, game engines, menus and HUD, saves and progression, settings, sound and music, 3D models, game feel, phones and controllers, peer-to-peer multiplayer, localization, performance, developer tools, testing, store media, getting a build ready to upload, and uploading and managing games with the hm command line.",
       "version": "0.1.0",
       "source": "./",
       "strict": false,
@@ -31,7 +31,8 @@
         "./skills/harmony-devtools",
         "./skills/harmony-testing",
         "./skills/harmony-store-media",
-        "./skills/harmony-publish"
+        "./skills/harmony-publish",
+        "./skills/harmony-cli"
       ]
     }
   ]

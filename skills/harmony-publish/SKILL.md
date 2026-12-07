@@ -1,6 +1,6 @@
 ---
 name: harmony-publish
-description: Get a web game ready to upload to Harmony - relative file addresses for every engine and bundler, no service workers or browser file pickers, a script that checks the build or zip by file and line, a .zip with index.html at the top or one .html file, and a listing file for the My Creations upload form. Never uploads. Use when someone wants to publish, upload, package or zip a game for Harmony, or a game works locally but breaks when hosted.
+description: Get a web game ready to upload to Harmony - relative file addresses for every engine and bundler, no service workers or browser file pickers, a script that checks the build or zip by file and line, a .zip with index.html at the top or one .html file, and a listing file for the My Creations upload form. Hands the upload to the harmony-cli skill when the developer has or wants hm, Harmony's command line, and otherwise to the upload form; never uploads by itself. Use when someone wants to publish, upload, package or zip a game for Harmony, or a game works locally but breaks when hosted.
 license: MIT-0
 compatibility: Any web game build. scripts/check_build.mjs needs Node 18 or newer and no packages.
 metadata:
@@ -12,8 +12,10 @@ metadata:
 Harmony hosts web games. The developer uploads a game from My Creations on Harmony, as one
 `.html` file or as a `.zip` with `index.html` at the top. This skill gets the build right,
 checks it, packages it, and writes a listing file with every field of the upload form filled in,
-so the developer only has to copy them across. It never uploads: hand the developer the files and
-tell them where to upload them.
+so the developer only has to copy them across. It doesn't upload by itself. When the developer
+has `hm`, Harmony's command line, or wants it, the `harmony-cli` skill does the upload: a dry run
+first, then the real one only with the developer's yes. Otherwise hand the developer the files
+and tell them to upload them from My Creations.
 
 A game doesn't need the Harmony SDK or a Game ID to be uploaded. Harmony adds its overlay
 (sign-in, friends, chat, the badge and Shift+Tab) to every game it hosts, with no code. A Game
@@ -65,6 +67,9 @@ published [SDK guidance](https://playharmony.ai/developers/sdk.md) for details.
      has, as listing.md describes.
    - **Chat on or off?** Recommended: on, the form's default.
    - **The version,** only when the project has none. Recommended: `1.0.0` for a first upload.
+   - **Upload with `hm` or the website?** Run `hm --version` first to see whether `hm` is
+     installed. Recommended: `hm` when it is installed; otherwise the upload form in My Creations,
+     unless the developer wants to install `hm`.
 
    The title, description and tags come later, drafted from the project in step 9. If the
    developer says "you decide", use the recommendations, mark a platform Supported only if you
@@ -97,14 +102,26 @@ published [SDK guidance](https://playharmony.ai/developers/sdk.md) for details.
    file, media, chat and release notes. Draft them from the project, then go through them with
    the developer. See
    [references/listing.md](references/listing.md).
-10. **Hand over**: give the developer the paths of the package and the listing, the file count
-   and size the checker printed, each WARN you left and why, and these next steps: open My Creations on Harmony, fill in the
-   form from the listing, upload the package, compare it with the limits shown there, then play
-   it on Harmony once before sharing it.
+10. **Hand over the upload.** Give the developer the paths of the package and the listing, the
+   file count and size the checker printed, and each WARN you left and why. Then:
+   - **With `hm`:** load the `harmony-cli` skill and follow it from its step 1, which installs
+     `hm` if the developer chose to and it isn't there yet: the listing's
+     values go into `hm.json`, the upload is dry run first, and it runs for real only after the
+     developer says yes. The listing's release notes go on the upload's `--release-notes`, not
+     into `hm.json`. A first version also needs a thumbnail, PC or Mobile supported and enough
+     tags, as harmony-cli's manifest-and-upload.md says for `hm.json`. Report what that skill
+     reports. Play the game on Harmony once before sharing it: after a first upload with
+     `--make-live=false` there is nothing to play yet, so, each with the developer's yes, set the
+     new version as the test version (`hm test version set`) and open it (`hm test open`), or
+     make it live while the game is still private.
+   - **Without `hm`:** these next steps: open My Creations on Harmony, fill in the form from the
+     listing, upload the package, compare it with the limits shown there, then play it on
+     Harmony once before sharing it.
 
 ## Rules
 
-- Never upload, and never sign in to Harmony for the developer.
+- Never upload or sign in to Harmony except through the `harmony-cli` skill's steps, with the
+  developer's yes. Never say the game was uploaded unless an upload ran and succeeded.
 - In the listing, claim only what the game has: a platform is Supported only when it passes the
   "Supported when" test in [references/listing.md](references/listing.md), and the description
   lists only real features.
