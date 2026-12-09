@@ -21,6 +21,7 @@ this file differ, follow the docs.
 - Invites and joins from outside the game
 - When the host leaves, reloads or the lobby is lost
 - TURN
+- Godot web exports
 - Testing
 
 ## What Harmony takes over, and what stays the game's
@@ -179,7 +180,10 @@ Harmony, not whether your connection to them is alive.
   `declineJoin()`.
 - **While the game runs**, the overlay's Join and Accept call `onJoinRequested(target)`. Ask
   the player if they're mid-match, then leave the current session and join, or call
-  `declineJoin()`. Without a listener the overlay offers to reload the game to join.
+  `declineJoin()`. A join that succeeds or goes pending finishes the request at once; a join
+  into the lobby the player is already in answers it unchanged with no `onChanged`. Without a
+  listener the overlay offers to reload the game to join.
+- Invites end once their recipient joins the lobby, and Harmony sends none to a member.
 - Names starting `mg:`, and `k`, `friend`, `t`, `code`, `state`, `error`,
   `error_description`, `error_uri`, `iss`, are Harmony's: never use them as the game's own
   parameters.
@@ -210,6 +214,32 @@ direct paths first, so the key never slows a pair that can connect directly. Tel
 to set billing alerts on their Cloudflare account: relayed traffic is billed there. Pass
 `config: { iceTransportPolicy: 'relay' }` only for a "hide my IP" option, which relays every
 byte; the shim keeps the game's own `config` and adds Harmony's servers after the game's.
+
+## Godot web exports
+
+A Godot game uses the `harmony_lobbies` addon from `@playharmony/webrtc` instead of the PeerJS
+shim. The page loads `godot.global.js` and hands it the handle:
+`HarmonyGodot.use(PlayHarmony.attach())`. In GDScript:
+
+- `HarmonyLobbies`: wait for `bridge_ready`, then `call_lobbies("create", [options])`,
+  `call_lobbies("join", [target])`, `call_lobbies("markConnected")` and the rest, and follow
+  `lobby_changed(lobby, reason)`. The required calls above apply unchanged.
+- **Joins from outside**: `await pending_join()` answers the launch's lobby target (an empty
+  Dictionary for none); join it or `decline_join()`. For Join and Accept while the game runs,
+  connect `join_requested(target)`, then call `listen_for_join_requests()`; a game that never
+  calls it gets the overlay's reload offer, and the reloaded game reads `pending_join()`.
+- **Invites and links**: `await open_invite_dialog(friend_account_id)` (`""` for none) from a
+  Button's `pressed` handler; it answers `no_user_activation` without the player's input.
+  `await get_share_url(params)` answers `{ "error", "url" }`.
+- `HarmonyWebRTCMesh`: after `await start()`, assign its `peer` to
+  `multiplayer.multiplayer_peer` and use Godot's high-level multiplayer. The lobby's host is
+  id 1 (`multiplayer.is_server()`), and every member derives the same ids for the others. On
+  `peer_replaced` (a new host after a migration), assign the new `peer` again; `peer_failed`
+  reports a connection that never opens (then `call_lobbies("leave", [{ "reason":
+  "connection_failed" }])` if it was the host). The mesh recovers lost signaling and refreshes
+  TURN credentials itself.
+- Peer messages still reach GDScript as untrusted data: validate every field, and show text with
+  BBCode off.
 
 ## Testing
 
