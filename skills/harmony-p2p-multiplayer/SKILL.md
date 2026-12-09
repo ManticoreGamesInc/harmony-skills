@@ -22,9 +22,11 @@ service introduces the peers, then the game traffic flows browser to browser.
 
 The recipe covers real-time co-op, turn-based and shared-object games, and nothing in it
 depends on one engine. The engine only has to give you a per-frame update and a way to spawn and
-move objects. `references/engines.md` shows the glue for the common web engines. Unity and Godot games use the same room module through a
-JavaScript bridge (the harmony-engines skill shows how); the protocol, security and sync rules
-here apply unchanged, and those games are tested in their web build with two browser windows.
+move objects. `references/engines.md` shows the glue for the common web engines. On Harmony,
+a Godot web export uses Harmony's `harmony_lobbies` addon (`references/lobbies.md`). Otherwise
+Unity and Godot games use the same room module through a JavaScript bridge (the harmony-engines
+skill shows how). The protocol, security and sync rules here apply unchanged, and those games
+are tested in their web build with two browser windows.
 
 **On Harmony.** Harmony hosts the game and adds its overlay to every upload. It runs no game
 servers and relays no game traffic: the match is always the game's. With lobbies, the overlay

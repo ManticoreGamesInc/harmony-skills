@@ -223,7 +223,8 @@ shim. The page loads `godot.global.js` and hands it the handle:
 
 - `HarmonyLobbies`: wait for `bridge_ready`, then `call_lobbies("create", [options])`,
   `call_lobbies("join", [target])`, `call_lobbies("markConnected")` and the rest, and follow
-  `lobby_changed(lobby, reason)`. The required calls above apply unchanged.
+  `lobby_changed(lobby, reason)`. Each call answers `{ "error", "result" }`. The required calls
+  above apply unchanged.
 - **Joins from outside**: `await pending_join()` answers the launch's lobby target (an empty
   Dictionary for none); join it or `decline_join()`. For Join and Accept while the game runs,
   connect `join_requested(target)`, then call `listen_for_join_requests()`; a game that never
