@@ -1,15 +1,24 @@
 ---
 name: harmony-p2p-multiplayer
-description: Add online multiplayer for 2 to 4 players to a web game with no game server - one player hosts a room with a secure code, friends join it, and the game talks browser to browser over WebRTC (PeerJS). Covers IP-exposure consent, validating peer input, host-authoritative sync, lobbies, turn-based and hidden-information games, disconnects and two-window testing. Use when a game needs co-op or online play, "play with a friend", room codes, host and join, or netcode without a server.
+description: Add online multiplayer for small groups to a web game with no game server - one player hosts, friends join by code, invite or Join, and the game talks browser to browser over WebRTC. On Harmony it uses Harmony lobbies, signaling and TURN through the SDK and its PeerJS shim; elsewhere a PeerJS room module with secure codes. Covers the calls a lobby game must make, host approval, validating peer input, host-authoritative sync, turn-based, hidden-information and shared-object games, reconnects and two-browser testing. Use when a game needs co-op or online play, "play with a friend", lobbies, room codes, host and join, invites, PeerJS, or netcode without a server.
 license: MIT-0
-compatibility: Web games in any browser engine (Three.js, Babylon, PlayCanvas, Phaser, PixiJS, WebGPU, plain canvas). The room module needs PeerJS 1.5 from npm; its tests need Node 20 or newer.
+compatibility: Web games in any browser engine (Three.js, Babylon, PlayCanvas, Phaser, PixiJS, WebGPU, plain canvas). On Harmony, the Harmony SDK and @playharmony/webrtc; elsewhere the room module needs PeerJS 1.5 from npm. The module's tests need Node 20 or newer.
 ---
 
 # P2P multiplayer for web games
 
-A recipe for small-group (2 to 4 player) online play where one player's game hosts the
-session and the others connect straight to it over WebRTC. No game server to run or pay for.
-A free signaling server introduces the peers, then the game traffic flows browser to browser.
+A recipe for small-group online play where one player's game hosts the session and the
+others connect straight to it over WebRTC. No game server to run or pay for. A signaling
+service introduces the peers, then the game traffic flows browser to browser.
+
+**Two ways to gather players.** Pick one before building:
+
+- **Harmony lobbies** (the default for a game on Harmony that uses, or can add, the Harmony SDK).
+  Harmony holds the lobby (code, share link, invites, friends' Join, host approval, kicks), relays
+  WebRTC signaling between its members, and mints TURN credentials from a key the creator
+  stores. The game swaps its PeerJS import for Harmony's shim. Read `references/lobbies.md`.
+- **Your own rooms** (`scripts/p2p_room.js`), for a game not on Harmony, or one that won't use
+  the SDK: codes, approval and kicks in the module, over the public PeerJS server or one you run.
 
 The recipe covers real-time co-op, turn-based and shared-object games, and nothing in it
 depends on one engine. The engine only has to give you a per-frame update and a way to spawn and
@@ -17,13 +26,12 @@ move objects. `references/engines.md` shows the glue for the common web engines.
 JavaScript bridge (the harmony-engines skill shows how); the protocol, security and sync rules
 here apply unchanged, and those games are tested in their web build with two browser windows.
 
-**On Harmony.** Harmony hosts the game and adds its overlay to every upload with no code, but
-runs no game servers or invitation-sending service, so these rooms work the same there. The game needs
-neither the Harmony SDK nor a Game ID: players type a name, and inviting is copying the room
-code. A few things change: the game doesn't pause for the overlay during a session, and it runs
-in a frame inside Harmony's page, where it can't read the clipboard. A game that already uses
-the SDK can also start players with their Harmony name and open the overlay, where they can
-paste the code in chat. Read `references/harmony.md` when the game is, or will be, on Harmony.
+**On Harmony.** Harmony hosts the game and adds its overlay to every upload. It runs no game
+servers and relays no game traffic: the match is always the game's. With lobbies, the overlay
+shows friends a Join on the player's lobby and a Lobby tab with invites, and checks that joins
+work, so a lobby game must make a few required calls (`references/lobbies.md`). Either way, the
+game doesn't pause for the overlay during a session, and it runs in a frame inside Harmony's
+page, where it can't read the clipboard. Read `references/harmony.md` for those details.
 
 **Real-time or turn-based?** Real-time games (shooters, racers, co-op action) need the whole
 recipe: lossy snapshots, interpolation, puppets. Turn-based games (board, card, puzzle,
@@ -32,7 +40,7 @@ and the guest replays them into a mirrored copy of the match. Read `references/t
 for that path. **Shared-object games** (jigsaws, sandboxes, card tables, where everyone
 handles the same pieces at once with no turns) need a third shape: host-owned locks,
 optimistic grabs with exact rollback, and results only the host decides. Read
-`references/shared_objects.md`. Rooms, consent, codes and validation apply to all three.
+`references/shared_objects.md`. Gathering players and validating what peers send apply to all three.
 
 ## When P2P fits, and when it doesn't
 
@@ -43,10 +51,12 @@ Push back (and say why) when the developer wants:
 - **Competitive play with stakes** (ranked, real-money, tradeable items). The host runs the
   world and can cheat; guests can lie about their own hits. A server is the fix, not more checks.
 - **Many players** (more than about 4 to 6). The host's upload carries everyone's traffic.
-- **Strangers matched automatically.** Every peer learns every other peer's IP address (see
-  security below). Fine between friends; a doxxing and DDoS risk between strangers.
+- **Strangers matched automatically** (public lobbies, quick match). Peers learn each other's
+  public IP addresses; in a star only the host learns everyone's. Fine between friends; between
+  strangers, keep a star and expect the host to be the one exposed.
 - **Guaranteed connectivity.** Without a TURN relay, some networks (symmetric NAT, strict
-  corporate or mobile carrier networks) can't connect at all. Budget for TURN if that matters.
+  corporate or mobile carrier networks) can't connect at all. On Harmony the creator stores a
+  TURN key; elsewhere, budget for TURN if that matters.
 
 ## Ask the developer first
 
@@ -55,14 +65,18 @@ whether it uses the Harmony SDK, and whether it already has a room module or onl
 ask in one round, with a recommendation for each. Don't ask what the code already shows, and
 raise any push-back from the list above in the same round.
 
+- **Harmony lobbies or their own rooms?** Recommended: Harmony lobbies for a game on Harmony,
+  even one that doesn't use the SDK yet (adding it is a few lines; the harmony-sdk skill shows
+  how). Their own rooms for a game hosted elsewhere.
 - **How many players per room?** 2, or up to 4. Recommended: 2, unless the design needs more.
   Rooms of 3 or 4 add relaying through the host ("Rooms of 3 or more" in `references/sync.md`).
-- **Which signaling server?** The free public PeerJS server, or one they run. Recommended: the
-  public server for testing and small releases; their own for a real launch
+- **Own rooms only: which signaling server?** The free public PeerJS server, or one they run.
+  Recommended: the public server for testing and small releases; their own for a real launch
   (`references/self_hosting.md`).
-- **A TURN relay and "hide my IP"?** Recommended: not at first, unless they already have TURN or
-  will pay for it. Without TURN, some networks can't connect, and there is no "hide my IP"
-  option.
+- **A TURN relay?** On Harmony, recommended: store a Cloudflare Realtime TURN key in the game's
+  settings and set billing alerts on that Cloudflare account; without TURN about 10-20% of
+  player pairs can't connect. Elsewhere: not at first, unless they already have TURN or will pay
+  for it. A "hide my IP" option means relaying every byte; leave it out unless they ask.
 - **What happens when a player leaves mid-match?** Recommended for real-time games: the
   "Drop-out rules" in `references/sync.md`. For turn-based games: the match is abandoned, not
   forfeited, which is kinder for casual play.
@@ -83,11 +97,12 @@ choices they can change.
  │ game (authoritative)  │            │ game (puppets)        │
  │  waves, enemies, loot │  reliable  │  own player, input    │
  │  damage, objectives   │◄──────────►│  forwarded hits       │
- │ room: code, approval  │  ordered   │ room: join, consent   │
- │ net bridge (PeerJS)   │◄ ─ ─ ─ ─ ─►│ net bridge (PeerJS)   │
+ │ lobby: code, approval │  ordered   │ lobby: join           │
+ │ PeerJS or the shim    │◄ ─ ─ ─ ─ ─►│ PeerJS or the shim    │
  └──────────┬────────────┘   lossy    └──────────┬────────────┘
             │              unordered             │
-            └──── signaling server (setup only) ─┘
+            └── signaling (setup only): Harmony ─┘
+                 lobbies, or a PeerJS server
 ```
 
 - **Host authority.** The host simulates everything shared (enemies, waves, timers, pickups,
@@ -139,15 +154,18 @@ early steps catch the bugs that are miserable to find later. Open each step's re
 you reach that step, not all of them up front (see "Reading the references" below).
 
 1. **Transport bridge.** Host, join, send, receive, close, with events back to the game.
-   Bundle the library locally. Start from `scripts/p2p_room.js`: codes, approval, kicks with
+   Bundle the library locally. **With Harmony lobbies**, follow `references/lobbies.md`
+   instead of the rest of this step and the room half of step 2: the shim is the transport,
+   the lobby is the room, and the required calls (`markConnected()`, `leave()`,
+   `pendingJoin()`) come first. **With your own rooms**, start from `scripts/p2p_room.js`: codes, approval, kicks with
    a new code, version check, heartbeat on a timer, reliable + lossy channels, size cap, rate
    limit, backpressure, relay for 3+ players, a bad-network simulator and validation helpers.
    Copy it in unchanged, plus `scripts/p2p_room.d.ts` in a TypeScript project, and bring the
    tests with it: copy `scripts/test_p2p_room.mjs` and `scripts/mock_peerjs.mjs` into the
    project's test folder and run them against the copy. Only if you port the module, port its
    checks to the project's test runner too (see `references/testing.md`). Read `references/transport.md`.
-2. **Room and security layer.** Codes, consent, approval, version check, kicks, validation of
-   every incoming field. Read `references/security.md` before writing any of it. This is the
+2. **Room and security layer.** Codes, consent, approval, version check and kicks (Harmony
+   lobbies do these), and validation of every incoming field (always the game's). Read `references/security.md` before writing any of it. This is the
    part people skip and regret. Build its screens in the project's UI style (`references/ui.md`).
 3. **Lobby.** Hello / welcome / deny, player look (name, cosmetics, level), ready-up with a
    host-chosen plan and a host-sent "go". Read `references/protocol.md`.
@@ -164,7 +182,8 @@ you reach that step, not all of them up front (see "Reading the references" belo
 7. **Report** to the developer: what was built, the choices made for them, which tests ran (the
    room module's tests, two windows, a simulated bad network) and which didn't (two devices on
    different networks, a TURN relay, the uploaded build on Harmony), and what a launch still
-   needs (their own signaling server, TURN).
+   needs (own rooms: their own signaling server and TURN; Harmony lobbies: Lobbies, Signaling
+   and Invites turned on for the version, and a stored TURN key with billing alerts).
 
 ## Non-negotiables
 
@@ -172,10 +191,12 @@ These come from real bugs and real risks. Explain them to the developer rather t
 applying them, so they can decide knowing the risks.
 
 **Privacy and consent**
-- WebRTC hands each peer the other's public IP address. Tell players before their first host
-  or join, in plain words, and let them back out. Keep a short reminder visible on the room
-  panel. Exact wording that tested well is in `references/security.md`.
-- The host learns a joiner's IP even if the host turns them away, and with PeerJS the joiner
+- WebRTC hands each peer the other's public IP address. With your own rooms, tell players
+  before their first host or join, in plain words, and let them back out. Keep a short reminder
+  visible on the room panel. Exact wording that tested well is in `references/security.md`.
+  With Harmony lobbies, Harmony's "Peer-to-peer" tag on the game page says so; a short line on
+  the lobby screen is enough, with no blocking popup.
+- With your own rooms, the host learns a joiner's IP even if the host turns them away, and with PeerJS the joiner
   also learns the host's, because PeerJS answers automatically and the connection forms
   before the game sees the "hello". Say so in the host's consent text. (Custom signaling can
   hold the answer until approval; see `references/security.md`.)
@@ -186,7 +207,8 @@ applying them, so they can decide knowing the risks.
 - A "hide my IP" option (TURN relay only) fails closed: if the TURN credentials don't load,
   refuse to connect and say why. Never fall back to a direct connection.
 
-**Codes**
+**Codes** (own rooms; a Harmony lobby has its own 5-character code, renewed with
+`kick(id, { rotate: true })` or `update({ rotate: true })`)
 - Generate room codes from a cryptographic source (`crypto.getRandomValues`, or the platform
   CSPRNG), never `Math.random`. About 60 bits: 12 characters from a 32-symbol alphabet that
   drops look-alikes (`0 O 1 I`). Display grouped (`XXXX-XXXX-XXXX`), hidden until revealed.
@@ -209,7 +231,12 @@ applying them, so they can decide knowing the risks.
 - Clamp anything a guest can request of the host (damage, stun time, knockback, spawn counts).
 
 **Staying connected**
-- Version handshake first; deny with a reason ("version", "full", "kicked", "denied") so the
+- **Harmony lobbies: make the required calls.** `markConnected()` within 60 seconds of joining
+  (host: once listening; guest: once connected to the host) and again whenever the lobby
+  returns to `initializing`; `leave()` whenever the player leaves the session; and handle
+  `pendingJoin()` and `onJoinRequested`. Only `kicked` and `banned` end a player's match.
+- Version handshake first (own rooms; Harmony lobbies only match players on the same uploaded
+  files); deny with a reason ("version", "full", "kicked", "denied") so the
   UI can say something useful. Put a fingerprint of the shared content tables in the version
   (`fingerprint()` in the room module), since tables grow without the version number moving.
 - Every request gets an answer. A guest that can't load the plan replies
@@ -261,9 +288,10 @@ the rest of the session and is paid for again on every later call, so read them 
 - **Only the ones the game needs.** Real-time games need `security.md`, `protocol.md` and
   `sync.md`. Turn-based games swap `sync.md` for `turn_based.md`, shared-object games for
   `shared_objects.md`. Open `engines.md` only when wiring into an engine for the first time,
-  `ui.md` when building the screens, `testing.md` when testing, `self_hosting.md` only
-  when moving off the public PeerJS server or adding TURN, and `harmony.md` when the game is
-  on Harmony.
+  `ui.md` when building the screens, `testing.md` when testing, `lobbies.md` first on the
+  Harmony lobbies path (it replaces `transport.md`'s signaling, `security.md`'s codes and
+  approval, and `self_hosting.md`), `self_hosting.md` only when moving off the public PeerJS
+  server or adding TURN to your own rooms, and `harmony.md` when the game is on Harmony.
 - **Prefer working code.** If the project, or a sibling project by the same team, already
   has the room module (vendored or ported) and an online session, read those files instead of
   `transport.md`, `engines.md` and the scripts. They show the project's style as well.
@@ -275,6 +303,7 @@ the rest of the session and is paid for again on every later call, so read them 
 
 | File | Read when |
 |---|---|
+| `references/lobbies.md` | Harmony lobbies with the PeerJS shim: setup, the required calls, hosting and joining, channels, approval and kicks, invites and joins from outside, host reloads and migration, TURN keys, testing |
 | `references/transport.md` | Setting up WebRTC/PeerJS, signaling, STUN/TURN, channels, hosting headers |
 | `references/security.md` | Codes, consent copy, approval, kicks, validation, threat model |
 | `references/protocol.md` | Message formats, handshake, lobby, ready-up, heartbeat |
@@ -283,7 +312,7 @@ the rest of the session and is paid for again on every later call, so read them 
 | `references/shared_objects.md` | Jigsaws, sandboxes, card tables: locks, optimistic grabs and rollback, host-decided results, event counter and resync, loading gate, chunked snapshots |
 | `references/self_hosting.md` | Running your own signaling server and coturn: where to host, `wss`, proxies, the ICE endpoint, fail-closed relay, coturn hardening |
 | `references/engines.md` | Wiring the room into a web engine's loop, and keeping it alive in a hidden tab |
-| `references/harmony.md` | Games hosted on Harmony, with or without the SDK: typed names, sharing the code, optional SDK extras (Harmony names, an Invite button that opens the overlay), the overlay and pausing, the game's frame, testing on Harmony |
+| `references/harmony.md` | Games hosted on Harmony: Harmony names, inviting with and without lobbies, the overlay and pausing, the game's frame, testing on Harmony |
 | `references/ui.md` | Building the multiplayer screens in the project's own UI style, plus tested wording |
 | `references/testing.md` | Local server, two-window tests, fake-peer harness, debugging recipes |
 | `scripts/p2p_room.js` | ES module to copy unchanged into a web game: rooms, codes, approval, kicks, channels, limits, relay, simulator, validation helpers, `loadIce`, `chunkText` / `ChunkJoiner`, `fingerprint` |
