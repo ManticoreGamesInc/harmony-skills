@@ -1,22 +1,15 @@
-# Rooms in a game hosted on Harmony
+# Multiplayer in a game hosted on Harmony
 
-Harmony hosts web games and adds its overlay (sign-in, friends, chat) to each one. It doesn't
-run game servers, match players or relay game traffic, so a Harmony game that wants online play
-brings its own, and the P2P rooms in this skill are one way to do that. Everything else in this
-skill applies unchanged. This file covers what is different on Harmony.
-
-**A game doesn't need the Harmony SDK (`@playharmony/sdk`) or a Game ID for any of this.**
-Harmony adds its overlay to every uploaded game with no code, and many games never install the
-SDK. Without it, players type a name and invite friends by copying the room code, and
-everything in this skill works. When the game already uses the SDK, it can add extras: the
-player's Harmony name as the starting name, and an Invite button that copies the code and opens
-the overlay, where the player can paste it in chat. A game that needs a website link carrying its lobby code can also use the SDK's invitation URL helper.
-Keep plain room-code sharing available. Every SDK call below sits behind a check that the game
-has the SDK, so the game runs the same without it.
+Harmony hosts web games and adds its overlay (sign-in, friends, chat) to each one. It runs no
+game servers and relays no game traffic. With the Harmony SDK (`@playharmony/sdk`), a game gets
+lobbies, invites, WebRTC signaling and TURN credentials, and Harmony lobbies are the
+recommended way to gather players on Harmony (`lobbies.md`). A game that doesn't use the SDK
+can still run the P2P rooms in this skill, with typed names and a copied code. This file covers
+what is different on Harmony on either path.
 
 The SDK's docs for agents are at https://playharmony.ai/developers/sdk.md; read them before
-calling the SDK, and use only the calls they list. The SDK is in preview and an update may
-change a call, so where this file and those docs differ, follow the docs.
+calling the SDK, and use only the calls they list. Where this file and those docs differ,
+follow the docs.
 
 ## Contents
 - What Harmony does and doesn't do for multiplayer
@@ -28,14 +21,18 @@ change a call, so where this file and those docs differ, follow the docs.
 
 ## What Harmony does and doesn't do for multiplayer
 
-- **No room service or invitation sending.** The game can't send chat messages, invites or friend requests. Players share a room code themselves, or a game using the SDK can prepare a website invitation with `harmony.getJoinUrl`. The helper only creates a URL; it doesn't create or join the room.
-- **Friends are read only, and only with the SDK.** With an account session,
-  `harmony.friends.list()` gives the player's friends with `online` and `playingSameGame`. It rejects with `guest_not_allowed` for a guest and `not_signed_in` when no
-  one is signed in; show the room panel without friends then. The list is enough for a hint
-  ("3 friends online, 1 in this game") on the room panel. It isn't a way to find or join a room.
-- **Use `playingSameGame` to tell who is visibly in your game.** It does not identify a multiplayer room. Game titles and other activity stay inside the overlay.
-- **Signaling and TURN are yours.** The free public PeerJS server is fine for testing. For a
-  launch, run your own (`self_hosting.md`).
+- **Lobbies, invites, signaling and TURN, with the SDK.** Each is a feature turned on for the
+  version where it's uploaded; `lobbies.md` covers them. Every multiplayer service has an
+  `available` flag: show multiplayer buttons only while it's true, and keep solo play working
+  while it isn't.
+- **No game servers, relays or skill matchmaking.** The match, its state and its networking
+  are the game's. Quick match joins lobbies with exactly the same `data`, nothing smarter.
+- **Friends, with the SDK.** `harmony.friends.list()` gives the player's friends with `online`
+  and `playingSameGame`, for a hint on the room panel. With lobbies,
+  `harmony.lobbies.list({ scope: 'friends' })` lists this game's lobbies the player can join that
+  hold a friend.
+- **Without the SDK,** nothing above is available: the signaling and TURN are yours, as in
+  `self_hosting.md`.
 
 ## Player names
 
@@ -78,18 +75,22 @@ async function startingName() {
 
 ## Inviting friends
 
-The game can't send invites, so inviting is sharing the code, and Copy does that in every
-game:
+**With Harmony lobbies,** invite through Harmony (`lobbies.md`, "Invites and joins from outside
+the game"): an Invite button calls `harmony.lobbies.openInviteDialog()` from the player's click,
+Copy link copies `getShareUrl()`, and the code itself stays visible for reading out. Friends also
+see Join on the player's row in the overlay. Keep a Copy button for the code as well.
+
+**With your own rooms,** inviting is sharing the code, and Copy does that in every game:
 
 - **Copy** puts the code on the clipboard. Say what to do next: "Code copied. Send it to a
   friend." If the copy fails, select the code on screen so the player can copy it themselves.
   Players paste it into Harmony's chat, or anywhere else they talk.
-- **Invite friends (SDK only).** In a game that already uses the SDK, this button copies the
-  code and opens the overlay with `harmony.open()`, where the player can paste it to a friend
-  in chat. Say what to do next: "Code copied. Paste it to a friend in chat." Without the SDK,
-  leave the button out; Copy does the job.
+- **Invite friends (SDK only).** This button copies the code and opens the overlay with
+  `harmony.open()`, where the player can paste it to a friend in chat. Say what to do next:
+  "Code copied. Paste it to a friend in chat." Without the SDK, leave the button out; Copy does
+  the job.
 - Keep the bare code available: it reads cleanly when typed, and chat may not make links clickable.
-- **Copy Invite URL (SDK only).** A game can prepare `harmony.getJoinUrl({ params: { join: roomCode } })` when the lobby is ready, then copy that prepared URL directly from a click, with a selectable-text fallback. Read `join` from the recipient game's query before a router changes it and pass it through the game's existing room validation and consent flow. The fake returns `null`; invalid arguments reject with `invalid_params`. The URL grants no game or room access and includes no sharing key. See the [complete invitation example](../../harmony-sdk/references/api.md#harmonygetjoinurl) for lifecycle, bounds and reserved names. Do not substitute a constructed hosting URL when the helper is unavailable.
+- **Copy Invite URL (SDK only).** A game can prepare `harmony.getJoinUrl({ params: { join: roomCode } })` when the room is ready, then copy that prepared URL directly from a click, with a selectable-text fallback. Read `join` from the recipient game's query before a router changes it and pass it through the game's existing room validation and consent flow. The fake returns `null`; invalid arguments reject with `invalid_params`. The URL grants no game or room access and includes no sharing key. See the [complete invitation example](../../harmony-sdk/references/api.md#harmonygetjoinurl) for lifecycle, bounds and reserved names. Do not substitute a constructed hosting URL when the helper is unavailable.
 
 ## The overlay and pausing
 
@@ -120,7 +121,7 @@ A Harmony game runs in a frame on its own address, inside Harmony's page.
   or `IndexedDB` with the game's other settings. In a game that uses the SDK, key them on the
   player's `accountId` when there is one, so players sharing a device each see the consent
   notice.
-- **Bundle PeerJS** with the game's build rather than loading it from a CDN.
+- **Bundle PeerJS**, or Harmony's shim, with the game's build rather than loading it from a CDN.
 
 ## Before release
 
@@ -130,6 +131,7 @@ A Harmony game runs in a frame on its own address, inside Harmony's page.
   connection and TURN all work there.
 - If the game uses the SDK, also play a session without it (on a local server, where it
   isn't attached), to check the typed name and Copy still work.
-- Bump the room version with every build you upload. A player with an old tab open then gets
-  the "different versions" deny instead of a broken session; make that message say to reload
-  the page.
+- Own rooms: bump the room version with every build you upload. A player with an old tab open
+  then gets the "different versions" deny instead of a broken session; make that message say to
+  reload the page. Harmony lobbies need no version: players on different uploaded files never
+  meet, and Harmony tells a player when a reload would let them join.
