@@ -244,9 +244,8 @@ shim. The page loads `godot.global.js` and hands it the handle:
   TURN credentials itself, and it is a full mesh: every member connects to every other.
 - **The mesh never calls `markConnected` for you.** The host calls
   `call_lobbies("markConnected")` right after `await start()`; every other member calls it once
-  connected to every other member (a `multiplayer.peer_connected` for each, so
-  `multiplayer.get_peers().size()` equals the other members' count), and again after
-  `peer_replaced` or a host reload. A member who doesn't is removed as `not_connected` after
+  connected to the host (`multiplayer.peer_connected` for id 1), not to every member, and again
+  after `peer_replaced` or a host reload. A member who doesn't is removed as `not_connected` after
   60 seconds.
 - Peer messages still reach GDScript as untrusted data: validate every field, and show text with
   BBCode off.
