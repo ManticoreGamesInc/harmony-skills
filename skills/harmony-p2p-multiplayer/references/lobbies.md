@@ -41,8 +41,9 @@ this file differ, follow the docs.
 | IP notice | Harmony shows a "Peer-to-peer" tag on the game page | The game's consent notice |
 | Validating peer messages, heartbeat, channels, sync | **Still the game's** | The game's |
 
-Peers still see each other's public IP addresses. Use a star (guests connect only to the
-host), so only the host learns everyone's. Harmony shows no consent prompt; a game may keep a
+Peers still see each other's public IP addresses. With the PeerJS shim, use a star (guests
+connect only to the host), so only the host learns everyone's. The Godot addon's mesh is a full
+mesh, where every member sees every other's, which is fine for small lobbies. Harmony shows no consent prompt; a game may keep a
 short line on its lobby screen ("Players in your lobby can see your IP address"), but needs no
 blocking popup.
 
@@ -226,7 +227,9 @@ shim. The page loads `godot.global.js` and hands it the handle:
   `lobby_changed(lobby, reason)`. Each call answers `{ "error", "result" }`. The required calls
   above apply unchanged.
 - **Joins from outside**: `await pending_join()` answers the launch's lobby target (an empty
-  Dictionary for none); join it or `decline_join()`. For Join and Accept while the game runs,
+  Dictionary for none); join it or `decline_join()`. It waits until Harmony says whether the
+  player is in a lobby, which never happens if Harmony can't connect, so don't hold the game's
+  start on it. For Join and Accept while the game runs,
   connect `join_requested(target)`, then call `listen_for_join_requests()`; a game that never
   calls it gets the overlay's reload offer, and the reloaded game reads `pending_join()`.
 - **Invites and links**: `await open_invite_dialog(friend_account_id)` (`""` for none) from a
@@ -238,7 +241,13 @@ shim. The page loads `godot.global.js` and hands it the handle:
   `peer_replaced` (a new host after a migration), assign the new `peer` again; `peer_failed`
   reports a connection that never opens (then `call_lobbies("leave", [{ "reason":
   "connection_failed" }])` if it was the host). The mesh recovers lost signaling and refreshes
-  TURN credentials itself.
+  TURN credentials itself, and it is a full mesh: every member connects to every other.
+- **The mesh never calls `markConnected` for you.** The host calls
+  `call_lobbies("markConnected")` right after `await start()`; every other member calls it once
+  connected to every other member (a `multiplayer.peer_connected` for each, so
+  `multiplayer.get_peers().size()` equals the other members' count), and again after
+  `peer_replaced` or a host reload. A member who doesn't is removed as `not_connected` after
+  60 seconds.
 - Peer messages still reach GDScript as untrusted data: validate every field, and show text with
   BBCode off.
 
