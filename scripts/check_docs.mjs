@@ -52,7 +52,7 @@ const COMMAND_FILES = /\.(sh|ps1|yml|yaml)$/i;
 
 // Receivers the skills use for the handle attach resolves to.
 const HANDLE = "(?:harmony|handle|services|gameServices)";
-const SERVICES = "(?:auth|friends|files|chat)";
+const SERVICES = "(?:auth|friends|files|storage|chat)";
 // Any scoped npm package with "harmony" in its scope or name, so a skill that names a package
 // other than the one sdk.md installs is caught.
 const HARMONY_PACKAGE = "@(?:[\\w-]*harmony[\\w-]*\\/[\\w-]+|[\\w-]+\\/[\\w-]*harmony[\\w-]*)";

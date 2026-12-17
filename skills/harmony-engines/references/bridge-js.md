@@ -8,6 +8,7 @@ go back to the engine as JSON strings, so every engine can read them. The engine
 ## Contents
 - The file
 - Events
+- Cloud saves
 - Loading it
 - Keeping it in step with sdk.md
 - Bridging other JavaScript modules
@@ -247,6 +248,72 @@ shapes:
 Names, game titles and file names are text written by players and creators. The file cleans them
 for display (no control or invisible characters, at most 64 characters), and the engine still
 shows them with rich text off. `playingSameGame` reports whether a friend is visibly playing this game; titles and other activity stay inside the overlay.
+
+## Cloud saves
+
+A game that keeps progress adds these two functions to `window.starHopperServices`, so each player's
+save follows them to any device. The developer turns on Player storage under Features when they
+upload or edit the game in My Creations; without it the bridge answers `unavailable`.
+
+```js
+    // Data crosses to the engine as base64, as for files.
+    async loadCloudSave(name) {
+      try {
+        if (!harmony || !(await harmony.storage.isAvailable())) {
+          emit({ type: "cloudLoaded", name, outcome: "unavailable" });
+          return;
+        }
+        const { blobs } = await harmony.storage.get({ scope: "game", names: [name] });
+        if (blobs.length === 0) {
+          emit({ type: "cloudLoaded", name, outcome: "none" });
+          return;
+        }
+        let binary = "";
+        for (const byte of blobs[0].data) {
+          binary += String.fromCharCode(byte);
+        }
+        emit({ type: "cloudLoaded", name, outcome: "loaded", etag: blobs[0].entry.etag, base64: btoa(binary) });
+      } catch (error) {
+        emit({ type: "cloudLoaded", name, outcome: "failed", code: error?.code ?? "internal" });
+      }
+    },
+    // etag: from the last cloudLoaded or cloudSaved event, or "" to create the save.
+    async putCloudSave(name, base64, etag) {
+      try {
+        if (!harmony || !(await harmony.storage.isAvailable())) {
+          emit({ type: "cloudSaved", name, outcome: "unavailable" });
+          return;
+        }
+        const data = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const expected = etag === "" ? { mustNotExist: true } : { etag };
+        const { entry } = await harmony.storage.put({ scope: "game", name, data, ...expected });
+        emit({ type: "cloudSaved", name, outcome: "saved", etag: entry.etag });
+      } catch (error) {
+        emit({ type: "cloudSaved", name, outcome: "failed", code: error?.code ?? "internal" });
+      }
+    },
+```
+
+| type | Fields | When |
+| --- | --- | --- |
+| `cloudLoaded` | `name`, `outcome` (`loaded`, `none`, `failed`, `unavailable`); `etag` and `base64` when `loaded`; `code` when `failed` | After `loadCloudSave` |
+| `cloudSaved` | `name`, `outcome` (`saved`, `failed`, `unavailable`); `etag` when `saved`; `code` when `failed` | After `putCloudSave` |
+
+Add the matching functions and events on the engine's side the way `saveFile` and `fileOpened` are
+done, and to the editor fake, which can keep the saves in a local folder. Then, in the game:
+
+- Load after the `session` event at the start, and again after one with a different `accountId`.
+  Compare with the copy in the engine's own storage (`PlayerPrefs`, `user://`), and play from
+  whichever is further along. Don't save for a player until their `cloudLoaded` arrives.
+- Save to the engine's storage first, then to the cloud, at checkpoints. Wait for `cloudSaved`
+  before the next `putCloudSave`, and keep its `etag`.
+- When `cloudSaved` fails with `etag_mismatch`, another tab or device saved first: load again, keep
+  the save that is further along, and never write over the other unread.
+- Put a format version and a checksum in the save, and check both and every field when you load it.
+  Players can change their own saves, so never trust one for purchases, ranks or leaderboards.
+
+The harmony-sdk skill's [storage reference](../../harmony-sdk/references/api.md#storage) has the
+limits and the other error codes.
 
 ## Loading it
 

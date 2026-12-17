@@ -1,6 +1,6 @@
 # Harmony SDK API reference
 
-Every public call in `@playharmony/sdk`, for games that use the SDK. Most games don't need it: see "Decide whether the game needs the SDK" in [../SKILL.md](../SKILL.md). The SDK is in preview: calls and options are added often, and an update may still change or remove one, so use the latest version and only the calls documented here. Harmony's docs for agents are at https://playharmony.ai/developers/sdk.md; where they differ from this file, follow them.
+Every public call in `@playharmony/sdk`, for games that use the SDK. Many games don't need it: see "Decide whether the game needs the SDK" in [../SKILL.md](../SKILL.md). The SDK is in preview: calls and options are added often, and an update may still change or remove one, so use the latest version and only the calls documented here. Harmony's docs for agents are at https://playharmony.ai/developers/sdk.md; where they differ from this file, follow them.
 
 Use only the calls listed here. Anything else in the package is internal and can change in any release. Friend requests, chat and account changes happen in the overlay: open it with `harmony.open()` rather than building screens for them.
 
@@ -17,6 +17,7 @@ The examples call the handle `harmony`: the value `attach` or `PlayHarmony.attac
 - [auth: getSession, getBackendToken, signIn, onSessionChanged](#auth)
 - [friends: list, onPresenceChanged](#friends)
 - [files: save, open](#files)
+- [storage: isAvailable, put, get, list, delete, usage](#storage)
 - [Testing with the fake](#testing-with-the-fake)
 - [Theming the overlay](#theming-the-overlay)
 
@@ -103,7 +104,7 @@ While developing, load `https://cdn.playharmony.ai/v1/fake-loader.js` in place o
 
 ## The handle, and errors from every call
 
-The handle and its `auth`, `friends` and `files` are frozen. Keep the handle as it is: don't add fields to it, and keep it out of stores that wrap objects in deep proxies, such as Solid's `createStore` or MobX's `observable`. Store it in a plain variable, as the examples do.
+The handle and its services, such as `auth` and `storage`, are frozen. Keep the handle as it is: don't add fields to it, and keep it out of stores that wrap objects in deep proxies, such as Solid's `createStore` or MobX's `observable`. Store it in a plain variable, as the examples do.
 
 Every call can fail. Besides the codes its own section names, any call can reject with the `code` `"invalid_params"`, `"not_connected"`, `"unknown_method"` or `"internal"`. Wrap calls so the game keeps playing without Harmony's features, and branch on `error.code`, never on the message.
 
@@ -332,7 +333,7 @@ Who is playing. Players sign in, or play as a guest, through the overlay, and th
 
 Display names are 3 to 20 characters of letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit. A tag is 4 characters. Two players can share a name, so show the tag beside it where telling them apart matters, and key on `accountId`.
 
-Harmony doesn't store game data. Keep progress in `localStorage` or `IndexedDB`, keyed on the player's `accountId`, so each player on a device has their own. It stays on that device and in that browser.
+Keep progress in [storage](#storage), Harmony's cloud saves, so it follows the player to any device. A save in `localStorage` or `IndexedDB` stays in that browser, and Harmony clears it when the player signs out or switches account, so keep one only as a second copy, keyed on the player's `accountId`.
 
 ### harmony.auth.getSession
 
@@ -344,7 +345,7 @@ The player's session now. Its `kind` is `"account"` for a Harmony account, `"gue
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `accountId` | `string` | The player's id, the same in every session. Key browser saves on this. |
+| `accountId` | `string` | The player's id, the same in every session. Key the browser's copy of a save on this. |
 | `displayName` | `string` | The name to show. Not unique, so never key anything on it. Show it as text. |
 | `discriminator` | `string \| null` | The 4-character tag that tells players with the same name apart. Never part of `displayName`. |
 
@@ -417,20 +418,15 @@ harmony.auth.onSessionChanged(listener: (session: PlayerSession) => void): () =>
 
 Calls the listener with the whole new session each time it changes: the player signs in, signs out, or a guest creates an account. Returns a function that stops listening.
 
+Harmony also restarts a hosted game when the player signs in, signs out or switches account, but not when a returning player accepts updated terms. Load their saves as the game starts, and again here when the `accountId` changes (see [storage](#storage)). A guest who creates an account plays on without a restart.
+
 ```ts
-// readProgress and showProgress are your own. Progress is kept in this browser, one entry per
-// player. A stored save can be anything, so readProgress checks every field, copies the known
-// ones into a new object and falls back to defaults rather than trusting it. It never merges the
-// parsed save over the defaults with Object.assign, spread or a deep merge.
+// nameLabel is your own element.
 const stopWatching = harmony.auth.onSessionChanged((session) => {
   if (session.kind === "guest" || session.kind === "account") {
-    let saved: unknown = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(`progress:${session.accountId}`) ?? "null");
-    } catch {
-      saved = null;           // broken save: start fresh rather than crash
-    }
-    showProgress(readProgress(saved));
+    nameLabel.textContent = session.displayName;
+  } else {
+    nameLabel.textContent = "Not signed in";
   }
 });
 ```
@@ -501,7 +497,7 @@ const stopWatching = harmony.friends.onPresenceChanged((friend) => {
 
 ## files
 
-Real Save, Save As and Open dialogs for files on the player's device. Browsers don't allow file dialogs inside a hosted game's frame, so Harmony shows them for the game. Keep progress in `localStorage` or `IndexedDB`. Use files for things players keep or share, such as levels, drawings or exported saves.
+Real Save, Save As and Open dialogs for files on the player's device. Browsers don't allow file dialogs inside a hosted game's frame, so Harmony shows them for the game. Keep progress in [storage](#storage). Use files for things players keep or share, such as levels, drawings or exported saves.
 
 Call both from a click or key handler: browsers show file dialogs only while the player is acting. Called at another time, a first save downloads the file instead, and an open fails. Firefox and Safari have no save dialog, so there a save downloads the file.
 
@@ -608,6 +604,352 @@ openButton.addEventListener("click", async () => {
   }
 });
 ```
+
+## storage
+
+Cloud saves. Harmony keeps each player's saves with their account, so progress follows them to any device and browser, with no server of the game's own. A save is a name and some bytes, and the game chooses what the bytes hold.
+
+The developer turns on Player storage under Features when they upload or edit the game in My Creations. Storage works in games hosted on Harmony that attach to the SDK themselves. On the game's own site, calls fail with `permission_denied`. In the fake it works without turning anything on, and saves stay in the browser.
+
+Every call names one of the player's two spaces as its `scope`:
+
+- `"game"`: the player's saves for this game. No other game can read them.
+- `"creator"`: saves shared by all of the developer's games, such as settings or a character the player takes from one to another.
+
+Players can change their own saves: the game runs in their browser, so they can write anything the game can. Harmony doesn't check what a save holds. Never trust one for purchases, ranks, leaderboards or anything else a player must not change, and check every save before you use it.
+
+A guest can save too, but a guest exists only in the browser they play in, so their saves don't follow them to another device. A guest who doesn't visit for 24 hours is deleted, and their saves with them. A guest who creates an account keeps their saves, so suggest one before they have much to lose.
+
+### Saving and loading progress
+
+Give every save a format version and a checksum, and check both when you load it. The version lets a later build read older saves. The checksum finds a damaged save; it doesn't stop cheating. The SDK adds neither.
+
+```ts
+// GameState and readState are your own. readState checks every field, copies the known ones into a
+// new object (never Object.assign, spread or a deep merge of the parsed data), and returns null for
+// anything the game can't play from.
+const FORMAT = 1;
+
+async function checksumOf(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  let checksum = "";
+  for (const byte of new Uint8Array(digest)) {
+    checksum += byte.toString(16).padStart(2, "0");
+  }
+  return checksum;
+}
+
+async function encodeSave(state: GameState): Promise<string> {
+  const payload = JSON.stringify(state);
+  return JSON.stringify({ format: FORMAT, checksum: await checksumOf(payload), payload });
+}
+
+// The saved state, or null for a damaged save. Throws on a save from a newer build of the game, so
+// this one never replaces it.
+async function decodeSave(text: string): Promise<GameState | null> {
+  let format: unknown;
+  let state: unknown = null;
+  try {
+    const save = JSON.parse(text);
+    format = save.format;
+    if (format === FORMAT && save.checksum === (await checksumOf(save.payload))) {
+      state = JSON.parse(save.payload);
+    }
+  } catch {
+    return null;
+  }
+  if (typeof format === "number" && format > FORMAT) {
+    throw new Error("This save is from a newer version of the game. Reload to update.");
+  }
+  return readState(state);
+}
+```
+
+Every write says what it expects to find, so one tab or device never silently replaces another's progress. Pass `mustNotExist: true` to create a save, or the `etag` of the save you are replacing, which every read and write gives you. If another tab or device saved in between, the write fails with `etag_mismatch` and changes nothing: read the save again, and decide which to keep.
+
+```ts
+// This game keeps the save with the higher level. Pick a rule that fits yours.
+const SAVE_NAME = "save";
+// The etag of the cloud save last read or written, or null while there is none.
+let etag: string | null = null;
+
+async function loadFromCloud(harmony: GameServicesHandle): Promise<GameState | null> {
+  const { blobs } = await harmony.storage.get({ scope: "game", names: [SAVE_NAME] });
+  const blob = blobs[0];
+  if (blob === undefined) {
+    etag = null;
+    return null;
+  }
+  const state = await decodeSave(new TextDecoder().decode(blob.data));
+  etag = blob.entry.etag;
+  return state;
+}
+
+// Resolves to the state to play on from: the one you passed, or a better one that another tab or
+// device saved.
+async function saveToCloud(harmony: GameServicesHandle, state: GameState): Promise<GameState> {
+  const data = new Blob([await encodeSave(state)]);
+  const expected = etag === null ? { mustNotExist: true as const } : { etag };
+  try {
+    const { entry } = await harmony.storage.put({ scope: "game", name: SAVE_NAME, data, ...expected });
+    etag = entry.etag;
+    return state;
+  } catch (error) {
+    if ((error as { code?: string }).code !== "etag_mismatch") {
+      throw error;
+    }
+  }
+  const theirs = await loadFromCloud(harmony);
+  if (theirs !== null && theirs.level > state.level) {
+    return theirs;
+  }
+  return saveToCloud(harmony, state);
+}
+```
+
+Storage can be unavailable, such as while the player is signed out, so keep a copy in the browser as well. This plays from whichever copy is further along, and a save kept only in the browser moves to the cloud the next time the player saves. A player who signs in with no save of their own keeps what they played signed out. A player who has one keeps their own.
+
+```ts
+// game, newGame and showToast are your own.
+const SIGNED_OUT = "save:signed-out";
+// Where the browser keeps this player's save. saveGame does nothing until that save has loaded.
+let localKey: string | null = null;
+let loaded = false;
+
+async function readLocal(key: string): Promise<GameState | null> {
+  const text = localStorage.getItem(key);
+  return text === null ? null : await decodeSave(text);
+}
+
+async function findSave(harmony: GameServicesHandle | null, key: string): Promise<GameState | null> {
+  const local = await readLocal(key);
+  let cloud: GameState | null = null;
+  try {
+    if (harmony && (await harmony.storage.isAvailable())) {
+      cloud = await loadFromCloud(harmony);
+    }
+  } catch (error) {
+    console.warn("Couldn't load the cloud save", error);
+    return local;
+  }
+  if (cloud !== null && (local === null || cloud.level >= local.level)) {
+    return cloud;
+  }
+  if (local !== null) {
+    return local;
+  }
+  // This player has no save of their own, so they keep what they played signed out.
+  const signedOut = await readLocal(SIGNED_OUT);
+  if (signedOut !== null && key !== SIGNED_OUT) {
+    localStorage.setItem(key, await encodeSave(signedOut));
+    localStorage.removeItem(SIGNED_OUT);
+  }
+  return signedOut;
+}
+
+// Pass null for both when attach fails, to play from the browser's copy.
+async function loadGame(harmony: GameServicesHandle | null, session: PlayerSession | null): Promise<void> {
+  const signedIn = session !== null && (session.kind === "guest" || session.kind === "account");
+  const key = signedIn ? `save:${session.accountId}` : SIGNED_OUT;
+  if (key === localKey) {
+    return;
+  }
+  localKey = key;
+  loaded = false;
+  game.state = newGame();
+  try {
+    const state = await findSave(harmony, key);
+    if (key === localKey) {
+      game.state = state ?? game.state;
+      loaded = true;
+    }
+  } catch {
+    // The save is from a newer build, or the browser blocks storage. Play on without saving, so
+    // nothing is replaced.
+    showToast("Your save couldn't be loaded. Reload to try again.");
+  }
+}
+
+// Call this at checkpoints.
+async function saveGame(harmony: GameServicesHandle | null): Promise<void> {
+  const key = localKey;
+  const state = game.state;
+  if (key === null || !loaded) {
+    return;
+  }
+  localStorage.setItem(key, await encodeSave(state));
+  if (!harmony || !(await harmony.storage.isAvailable()) || key !== localKey) {
+    return;
+  }
+  try {
+    const kept = await saveToCloud(harmony, state);
+    if (kept !== state && key === localKey) {
+      game.state = kept;
+    }
+  } catch (error) {
+    // The browser's copy has this save. The next checkpoint tries the cloud again.
+    console.warn("Couldn't save to the cloud", error);
+  }
+}
+
+// Call this when attach resolves.
+async function startSaves(harmony: GameServicesHandle): Promise<void> {
+  harmony.auth.onSessionChanged((next) => {
+    void loadGame(harmony, next);
+  });
+  await loadGame(harmony, await harmony.auth.getSession());
+}
+```
+
+- Load as the game starts, and again when `onSessionChanged` gives a different player, as the sample does. Harmony restarts the game when the player signs in, signs out or switches account, but not when a returning player accepts updated terms. Until they accept, their session is `legalRequired` and the game can't read their cloud saves.
+- The game starts without waiting for `attach`, so hold the Continue button until the save has loaded: `loadGame` replaces `game.state`.
+- `localStorage.setItem` can throw when the browser blocks storage or it is full. Catch it around `saveGame`, and play on.
+- Run one `saveGame` at a time: two at once would compete for the same `etag`.
+- Save at checkpoints and the ends of levels, not every frame: saves are rate limited for each player.
+
+### harmony.storage.isAvailable
+
+```ts
+harmony.storage.isAvailable(): Promise<boolean>
+```
+
+Whether storage can be used now. In a hosted game it is false while no one is signed in, and when the game doesn't turn on Player storage. It turns false once Harmony refuses a call because storage is switched off or not allowed. Otherwise it is true, so check it before each save, and keep the browser's copy for when it is false.
+
+```ts
+// statusLabel is your own.
+const cloudSaves = await harmony.storage.isAvailable();
+statusLabel.textContent = cloudSaves ? "Progress is saved to Harmony" : "Progress is saved in this browser only";
+```
+
+### harmony.storage.put
+
+```ts
+harmony.storage.put(options: StoragePutOptions): Promise<StoragePutResult>
+```
+
+Creates a save, or replaces one. Pass exactly one of `mustNotExist` and `etag`.
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `scope` | `"game" \| "creator"` | The space to use. Required. |
+| `name` | `string` | 1 to 128 bytes of text, with no control characters. Case counts: `Slot` and `slot` are two saves. Required. |
+| `data` | `Blob \| ArrayBuffer \| typed array` | What to save. Required. |
+| `mustNotExist` | `true` | Creates the save. Fails with `etag_mismatch` when one with this name exists. |
+| `etag` | `string` | Replaces the save that has this etag. Fails with `etag_mismatch` when it has changed or is gone. |
+
+The result has the space's `usage`, as `usage()` gives it, and the save's new `entry`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | `string` | The save's name. |
+| `sizeBytes` | `number` | The size of its data. |
+| `createdAtMs` | `number` | When it was created, in milliseconds since the Unix epoch. |
+| `modifiedAtMs` | `number` | When it last changed, in milliseconds since the Unix epoch. |
+| `etag` | `string` | Names this version of the save. Pass it back as it is, and never build one. |
+
+### harmony.storage.get
+
+```ts
+harmony.storage.get(options: StorageGetOptions): Promise<StorageGetResult>
+```
+
+Reads saves with their data. `scope` is the space, and `names` is 1 to 100 names; both are required. The result's `blobs` has an `entry` and its `data`, a `Uint8Array`, for each save that exists. A name with no save is left out, and isn't an error.
+
+### harmony.storage.list
+
+```ts
+harmony.storage.list(options: StorageListOptions): Promise<StorageListResult>
+```
+
+Lists saves without their data, in order of name.
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `scope` | `"game" \| "creator"` | The space to use. Required. |
+| `prefix` | `string` | Lists only the names that start with this. |
+| `pageSize` | `number` | 1 to 100. 100 when left out. |
+| `pageToken` | `string` | The `nextPageToken` of the page before. |
+
+The result has the `entries`, the space's `usage`, and a `nextPageToken`, which is `null` on the last page.
+
+```ts
+// slotList is your own. This game names its saves slot/1, slot/2 and so on.
+const { entries } = await harmony.storage.list({ scope: "game", prefix: "slot/" });
+slotList.replaceChildren();
+for (const entry of entries) {
+  const item = document.createElement("li");
+  item.textContent = `${entry.name}, saved ${new Date(entry.modifiedAtMs).toLocaleString()}`;
+  slotList.append(item);
+}
+```
+
+### harmony.storage.delete
+
+```ts
+harmony.storage.delete(options: StorageDeleteOptions): Promise<StorageDeleteResult>
+```
+
+Deletes saves for good: all the ones you name, or none. `scope` is the space, and `blobs` is 1 to 100 `{ name, etag }`, each with the etag you last read; both are required. When any of them changed since you read it, the call fails with `etag_mismatch` and deletes nothing. A save that is already gone counts as deleted. The result has the space's `usage`.
+
+```ts
+// deleteButton and showToast are your own, and slot is an entry from list(). Ask the player to
+// confirm first: a deleted save can't be brought back.
+deleteButton.addEventListener("click", async () => {
+  if (!harmony) {
+    return;
+  }
+  try {
+    await harmony.storage.delete({ scope: "game", blobs: [{ name: slot.name, etag: slot.etag }] });
+    showToast("Save deleted");
+  } catch (error) {
+    if ((error as { code?: string }).code === "etag_mismatch") {
+      showToast("That save just changed. Check it before you delete it.");
+    } else {
+      showToast("Couldn't delete that save. Try again later.");
+    }
+  }
+});
+```
+
+### harmony.storage.usage
+
+```ts
+harmony.storage.usage(options: StorageUsageOptions): Promise<StorageUsage>
+```
+
+How full the space you name as `scope` is, and its limits. Harmony can change the limits at any time, and the fake has its own, so read them here and never write them into the game.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `usedBytes` | `number` | Bytes in use. Each save counts its name and its data. |
+| `maxBytes` | `number` | The most bytes the space holds. |
+| `availableBytes` | `number` | Bytes left. |
+| `blobCount` | `number` | How many saves there are. |
+| `maxBlobs` | `number` | The most saves the space holds. |
+| `maxBlobBytes` | `number` | The most data one save can have. |
+
+```ts
+// statusLabel is your own.
+const { usedBytes, maxBytes } = await harmony.storage.usage({ scope: "game" });
+statusLabel.textContent = `${Math.round((usedBytes / maxBytes) * 100)}% of your save space is used`;
+```
+
+### When a storage call fails
+
+Treat any other code as a failure, and keep the game running on the browser's copy.
+
+| `code` | Means | What to do |
+| --- | --- | --- |
+| `"etag_mismatch"` | Another tab or device changed the save first. Nothing changed. | Read it again and decide which to keep. |
+| `"limit_reached"` | The save doesn't fit. The error's `limit` says why: `blob_bytes` (this save is too big), `bytes` (the space is full) or `blobs` (there are too many saves). | Save less, or let the player delete a save they no longer need. Harmony never deletes one to make room. |
+| `"rate_limited"` | Too many calls. The SDK already waited and tried again when the wait was short. | Wait `retryAfterMs`, when the error has it, before you try again. |
+| `"not_signed_in"` | No one is signed in. | Use the browser's copy. |
+| `"permission_denied"` | The game can't use storage: it doesn't turn on Player storage, or isn't hosted on Harmony. | Use the browser's copy, and tell the developer to turn on Player storage. |
+| `"unsupported"` | Harmony has storage switched off. | Use the browser's copy. |
+| `"listing_not_found"` | The game is no longer open on Harmony. | Stop saving to the cloud. |
+| `"invalid_params"` | An option is missing or wrong, such as a write with neither `mustNotExist` nor `etag`. | Fix the call. |
+| `"internal"` | Harmony couldn't be reached, or couldn't complete the call. The SDK already tried again where that could help. | Try at the next checkpoint. |
+| `"not_connected"` | The call came after `harmony.detach()`. | Don't call storage after detaching. |
 
 ## Testing with the fake
 

@@ -1,6 +1,6 @@
 ---
 name: harmony-engines
-description: Get a Unity or Godot game onto Harmony - a lean, single-threaded web build packaged for upload and, only if the game needs Harmony features, a small bridge so C# or GDScript can use the player's name, friends, the overlay and files, with an editor fake for testing. Use when a Unity WebGL or Godot web build should run on Harmony, is too big, slow or broken when hosted, or needs Harmony features.
+description: Get a Unity or Godot game onto Harmony - a lean, single-threaded web build packaged for upload and, only if the game needs Harmony features, a small bridge so C# or GDScript can use cloud saves, the player's name, friends, the overlay and files, with an editor fake for testing. Use when a Unity WebGL or Godot web build should run on Harmony, is too big, slow or broken when hosted, or needs Harmony features.
 license: MIT-0
 compatibility: Unity 2022.3 or newer with WebGL (Web) build support; Godot 4.3 or newer with the Web export templates. The bridge loads the SDK from Harmony's CDN and needs no build tools; bridging other JavaScript modules needs Node 18 or newer and npm. Guidance only; no scripts.
 ---
@@ -30,9 +30,10 @@ a rebuild; when sdk.md changes, check the bridge's calls against it.
 1. **Look, then ask** in one round. Read the engine and its version from the project
    (`ProjectSettings/ProjectVersion.txt` in Unity, `project.godot` in Godot) instead of asking;
    ask only when there is no project yet. Then ask:
-   - **Harmony features, or only hosting?** The player's name, friends, a button that opens the
-     overlay or signs in, pausing while the overlay is open, files. Recommended: only hosting,
-     unless the game's design uses one of these; the bridge can be added later.
+   - **Harmony features, or only hosting?** Cloud saves that follow the player to any device, the
+     player's name, friends, a button that opens the overlay or signs in, pausing while the overlay
+     is open, files. Recommended: cloud saves if the game keeps progress, and otherwise only
+     hosting, unless the game's design uses one of these; the bridge can be added later.
    - **The Game ID** (from My Creations), only for a standalone real game. Hosted games and the
      fake attach without it. Never invent one; if they don't have it yet, use the placeholder `YOUR_GAME_ID`
      and list it as open when you finish.
@@ -51,7 +52,8 @@ a rebuild; when sdk.md changes, check the bridge's calls against it.
 6. **Test** as in [Testing](#testing), then **package**: zip what's inside the build folder so
    `index.html` is at the top of the zip.
 7. **Hand over:** tell the developer the zip's path and the settings you changed. With the
-   bridge, add which features it has, whether a standalone real game still needs its Game ID, and that the
+   bridge, add which features it has, with cloud saves that they must turn on Player storage in My
+   Creations, whether a standalone real game still needs its Game ID, and that the
    loader script keeps the SDK current, so they only need to check sdk.md for new calls the game
    could use. They upload the zip from My Creations; a game without the bridge needs no Game ID.
 
@@ -63,8 +65,8 @@ Every engine's bridge follows the same rules:
   (`StarHopperServices`), never one that looks like an official Harmony package. There is no
   official Unity or Godot package for Harmony; don't name or promise one.
 - **Only documented calls.** The bridge calls only what sdk.md documents: attaching, the
-  overlay, the session and sign-in, friends and files. Chat, friend requests and account actions
-  belong to the overlay in a hosted game; the game opens the overlay instead.
+  overlay, the session and sign-in, friends, files and cloud saves. Chat, friend requests and
+  account actions belong to the overlay in a hosted game; the game opens the overlay instead.
 - **Attach as the page loads, without waiting.** The JavaScript file waits for Harmony's loader
   and attaches while the engine is still loading. The game plays on if the loader doesn't arrive
   or attaching fails, and in the window a player signs in through, the page doesn't attach.
@@ -120,8 +122,10 @@ build. It shows how the game reacts; only a web build shows the real SDK.
 - **The overlay's badge** sits in the top-right corner of every hosted game on a phone and the
   bottom-right corner elsewhere. Keep the HUD clear of it; only a game with the bridge could
   move it.
-- **Saves** in the engine's web storage (`PlayerPrefs`, `user://`): one save for the device
-  without the bridge, keyed on `accountId` with it.
+- **Saves** in the engine's web storage (`PlayerPrefs`, `user://`) stay in that browser, and Harmony
+  clears them when the player signs out or switches account. Without the bridge, keep one save for
+  the device. With it, keep progress in Harmony's cloud saves, with a copy there keyed on
+  `accountId` ([references/bridge-js.md](references/bridge-js.md#cloud-saves)).
 
 ## Testing
 

@@ -43,7 +43,10 @@ differ, follow it.
   `showDirectoryPicker` doesn't work. `check_build.mjs` warns on the first two and fails on the
   directory picker.
 - Service workers can't be registered, so PWA features don't work: no offline cache, no install.
-- Saves in `localStorage` and `IndexedDB` belong to the game alone.
+- Saves in `localStorage` and `IndexedDB` belong to the game alone and stay in that browser. Harmony
+  clears them when the player signs out or switches account. A game that uses the Harmony SDK can
+  keep cloud saves instead (`harmony.storage`): turn on Player storage under Features when
+  uploading, or its calls fail.
 - Upload limits (size, file count) are shown in My Creations when uploading. Never assume a
   number: check there.
 

@@ -41,8 +41,10 @@ with a web implementation, an editor fake, and a do-nothing fallback. Menu names
   needs a click and is released by the overlay; lock again on the player's next click, or when
   the overlay closes if the game has the bridge.
 - **Background:** `Application.runInBackground` off in single player, on during online sessions.
-- **Saves:** `PlayerPrefs` are stored in the browser for web builds. Without the bridge, keep one
-  save for the device; with it, key them on `accountId`. Call `PlayerPrefs.Save()` after changes.
+- **Saves:** `PlayerPrefs` are stored in the browser for web builds, and Harmony clears them when
+  the player signs out or switches account. Without the bridge, keep one save for the device. With
+  it, keep progress in Harmony's cloud saves ("Cloud saves" in `bridge-js.md`), with a copy in
+  `PlayerPrefs` keyed on `accountId`. Call `PlayerPrefs.Save()` after changes.
 - **Package:** build to an empty folder, serve its parent and open the build's subfolder to test,
   then zip what's inside it (`index.html`, `Build/`, `TemplateData/`, and with the bridge
   `star-hopper-services.js`).
