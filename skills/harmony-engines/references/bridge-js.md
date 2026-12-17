@@ -256,25 +256,27 @@ save follows them to any device. The developer turns on Player storage under Fea
 upload or edit the game in My Creations; without it the bridge answers `unavailable`.
 
 ```js
-    // Data crosses to the engine as base64, as for files.
+    // Data crosses to the engine as base64, as for files. accountId says whose save this is, so the
+    // engine can drop an answer that arrives after a different player signed in.
     async loadCloudSave(name) {
+      const accountId = lastSession?.accountId ?? "";
       try {
         if (!harmony || !(await harmony.storage.isAvailable())) {
-          emit({ type: "cloudLoaded", name, outcome: "unavailable" });
+          emit({ type: "cloudLoaded", name, accountId, outcome: "unavailable" });
           return;
         }
         const { blobs } = await harmony.storage.get({ scope: "game", names: [name] });
         if (blobs.length === 0) {
-          emit({ type: "cloudLoaded", name, outcome: "none" });
+          emit({ type: "cloudLoaded", name, accountId, outcome: "none" });
           return;
         }
         let binary = "";
         for (const byte of blobs[0].data) {
           binary += String.fromCharCode(byte);
         }
-        emit({ type: "cloudLoaded", name, outcome: "loaded", etag: blobs[0].entry.etag, base64: btoa(binary) });
+        emit({ type: "cloudLoaded", name, accountId, outcome: "loaded", etag: blobs[0].entry.etag, base64: btoa(binary) });
       } catch (error) {
-        emit({ type: "cloudLoaded", name, outcome: "failed", code: error?.code ?? "internal" });
+        emit({ type: "cloudLoaded", name, accountId, outcome: "failed", code: error?.code ?? "internal" });
       }
     },
     // etag: from the last cloudLoaded or cloudSaved event, or "" to create the save.
@@ -296,7 +298,7 @@ upload or edit the game in My Creations; without it the bridge answers `unavaila
 
 | type | Fields | When |
 | --- | --- | --- |
-| `cloudLoaded` | `name`, `outcome` (`loaded`, `none`, `failed`, `unavailable`); `etag` and `base64` when `loaded`; `code` when `failed` | After `loadCloudSave` |
+| `cloudLoaded` | `name`, `accountId` (the player signed in when the load started, or empty), `outcome` (`loaded`, `none`, `failed`, `unavailable`); `etag` and `base64` when `loaded`; `code` when `failed` | After `loadCloudSave` |
 | `cloudSaved` | `name`, `outcome` (`saved`, `failed`, `unavailable`); `etag` when `saved`; `code` when `failed` | After `putCloudSave` |
 
 Add the matching functions and events on the engine's side the way `saveFile` and `fileOpened` are
@@ -304,7 +306,8 @@ done, and to the editor fake, which can keep the saves in a local folder. Then, 
 
 - Load after the `session` event at the start, and again after one with a different `accountId`.
   Compare with the copy in the engine's own storage (`PlayerPrefs`, `user://`), and play from
-  whichever is further along. Don't save for a player until their `cloudLoaded` arrives.
+  whichever is further along. Don't save for a player until their `cloudLoaded` arrives, and drop
+  a `cloudLoaded` whose `accountId` isn't the current player's.
 - Save to the engine's storage first, then to the cloud, at checkpoints. Wait for `cloudSaved`
   before the next `putCloudSave`, and keep its `etag`.
 - When `cloudSaved` fails with `etag_mismatch`, another tab or device saved first: load again, keep

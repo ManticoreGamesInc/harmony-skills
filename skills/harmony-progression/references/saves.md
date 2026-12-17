@@ -475,11 +475,19 @@ async function saveToCloud(): Promise<void> {
   }
 }
 
+// Storage writes to whoever is signed in now, so a write waits while a new player's save loads.
+function switching(): boolean {
+  return wanted !== owner;
+}
+
 async function putCloud(): Promise<void> {
-  if (!harmony || !owner || !save || owner === "device" || saveLocked || !(await harmony.storage.isAvailable())) {
+  if (!harmony || !owner || !save || owner === "device" || saveLocked || switching() || !(await harmony.storage.isAvailable())) {
     return;
   }
   const data = new Blob([await encodeCloud(save)]);
+  if (switching()) {
+    return;                            // useOwner writes the new player's save once it has loaded
+  }
   const expected = cloudEtag === null ? { mustNotExist: true as const } : { etag: cloudEtag };
   try {
     const { entry } = await harmony.storage.put({ scope: "game", name: CLOUD_NAME, data, ...expected });
@@ -492,7 +500,7 @@ async function putCloud(): Promise<void> {
   }
   // Another tab or device saved first. Keep whichever is further along.
   const theirs = await readCloud();
-  if (theirs === "failed") {
+  if (theirs === "failed" || switching()) {
     return;
   }
   if (theirs === "newer") {
