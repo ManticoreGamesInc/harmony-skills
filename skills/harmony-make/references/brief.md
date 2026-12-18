@@ -76,7 +76,7 @@ Cut first if time runs out: <feature>.
 
 ## Progression and saves
 - <What carries over, how it's earned, what upgrades may change.>
-- Progress: <what's saved, or nothing>, per <device (no SDK) / Harmony player (SDK)>. Export
+- Progress: <what's saved, or nothing>, in <the browser (no SDK) / Harmony's cloud saves (SDK)>. Export
   and Import: <yes / no>.
 - Settings: per device (the default). <Any personal ones kept per player: key bindings,
   subtitles.>
@@ -99,8 +99,8 @@ Cut first if time runs out: <feature>.
   allowed>.
 
 ## Harmony
-- SDK: <None: Harmony adds its overlay at upload / the features used: player name, friends,
-  overlay button, pause on overlay, file dialogs>.
+- SDK: <None: Harmony adds its overlay at upload / the features used: cloud saves, player name,
+  friends, overlay button, pause on overlay, file dialogs>.
 - Game ID: <not needed (hosted game, fake or no SDK) / standalone real game: known or ask at the SDK step>.
 
 ## Accessibility and languages

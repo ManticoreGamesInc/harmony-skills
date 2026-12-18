@@ -240,3 +240,6 @@ Unit tests pay for themselves here, since a broken save or payout is hard to see
 - Stat milestones unlock from career stats; purchases need the level and the currency.
 - Adopt once (with the SDK): an account with no save takes the device progress and clears it; an account with
   a save keeps its own; a second account doesn't adopt.
+- Cloud saves (with the SDK): the further of the cloud and browser saves loads; an
+  `etag_mismatch` keeps the further save and never writes over the other unread; a failed read
+  adopts nothing; a cloud save newer than the build is never written over.

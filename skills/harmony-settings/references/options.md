@@ -162,10 +162,11 @@ controls. Preview them over the game while adjusting.
   the browser). Applies at once. The saved code, and any code from the browser, is matched
   against the game's own list of languages before it sets the page's `lang` and `dir` or picks
   a language file; anything else means the default, so a value like `../x` never reaches a path.
-- **Save backup:** Export and Import save buttons if the game keeps progress, with a line saying
-  saves stay in this browser otherwise. Without the Harmony SDK they use a download and a file
-  picked with `<input type="file">`, which both work in a game hosted on Harmony; Harmony's Save
-  and Open dialogs (`harmony.files`) are only for a game that already uses the SDK. The
+- **Save backup:** Export and Import save buttons if the game keeps progress in the browser only,
+  with a line saying saves stay in this browser otherwise. With Harmony's cloud saves they are
+  optional, and the line says where progress is saved now. Without the Harmony SDK they use a
+  download and a file picked with `<input type="file">`, which both work in a game hosted on
+  Harmony; Harmony's Save and Open dialogs (`harmony.files`) are only for a game that already uses the SDK. The
   `harmony-progression` skill's `saves.md` has both.
 - **Reset all settings,** with a confirmation. It doesn't touch saves or progress.
 - **Credits and version:** the build's version in small text at the bottom helps bug reports.

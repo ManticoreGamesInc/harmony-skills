@@ -135,9 +135,10 @@ itself"), never "it's up to you".
   Import: through Harmony's file dialogs with the SDK, or a download and a file input without
   it.)
 - Whose is each save? Recommended: progress belongs to the player, settings (volume, graphics,
-  controls) to the device. Without the Harmony SDK, the game can't tell players apart, so
-  progress is per device too, one save per browser. With the SDK, progress is kept per Harmony
-  player on each device. Harmony has no cloud saves either way.
+  controls) to the device. With the Harmony SDK, progress is kept in Harmony's cloud saves and
+  follows the player to any device. Without it, the game can't tell players apart, so progress is
+  per device, one save per browser, and Harmony clears it when the player signs out or switches
+  account. Recommended: cloud saves, if losing the progress would matter to a player.
 
 ## 9. Look
 
@@ -192,12 +193,14 @@ build doesn't stop to ask them:
 
 ## 13. Harmony features
 
-Harmony adds its overlay (sign-in, friends and chat) to every uploaded game with no code. Most
+Harmony adds its overlay (sign-in, friends and chat) to every uploaded game with no code. Many
 games need nothing more. Recommended: no Harmony SDK, unless the design needs one of the
-features below.
+features below. A game that keeps progress usually needs the first.
 
 What the Harmony SDK adds:
 
+- Cloud saves: progress follows the player to any device (area 8). The developer turns on Player
+  storage when uploading.
 - The player's Harmony name and 4-character tag, instead of a name the player types in.
 - The player's friends list in the game, with who's online and what they're playing.
 - A button in the game that opens the overlay, on its friends, chat or inbox tab.
@@ -210,12 +213,13 @@ What Harmony can't do, with or without the SDK, so recommendations stay inside i
   matchmaking. The most a game can do for inviting is copy a room code and, with the SDK, open
   the overlay's chat, where the player pastes the code to a friend.
 - No game servers and no relaying of game traffic. Online play brings its own (area 12).
-- No cloud saves. Saves stay in the browser on each device (area 8).
+- No tamper-proof saves. Players can change their own, in the browser and in the cloud, so a save
+  can't back a leaderboard, a rank or a purchase.
 
 Ask:
 
-- Does the game need any of the SDK's features? Recommended: none, unless the design calls for
-  one; say which and why.
+- Does the game need any of the SDK's features? Recommended: cloud saves if it keeps progress
+  players would miss, and otherwise none, unless the design calls for one; say which and why.
 - Only for a standalone real game using the SDK: does the developer have its Game ID from My Creations? It can wait until the build reaches the SDK. Hosted games and the fake attach without options.
 
 ## 14. Accessibility and languages

@@ -32,8 +32,10 @@ from Godot 4.3 and newer; check Godot's docs if a setting has moved.
   when the overlay closes if the game has the bridge.
 - **Audio:** browsers start audio after the player's first input; start the title music from
   that input.
-- **Saves:** `user://` is stored in the browser for web builds. Without the bridge, keep one save
-  for the device; with it, key save files on `accountId`.
+- **Saves:** `user://` is stored in the browser for web builds, and Harmony clears it when the
+  player signs out or switches account. Without the bridge, keep one save for the device. With it,
+  keep progress in Harmony's cloud saves ("Cloud saves" in `bridge-js.md`), with a copy in
+  `user://` keyed on `accountId`.
 - **Package:** export, copy the bridge file in if the game has one (below), serve the folder's parent and open the
   export's subfolder to test, then zip what's inside the export folder.
 
