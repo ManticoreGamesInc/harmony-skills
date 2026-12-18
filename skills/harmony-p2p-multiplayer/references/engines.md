@@ -50,6 +50,9 @@ renderer.setAnimationLoop(() => {
 
 ## Unity, Godot and other engines
 
+On Harmony with lobbies, a Godot web export uses the `harmony_lobbies` addon instead
+(`lobbies.md`, "Godot web exports"); the rest of this section is for your own rooms.
+
 Engines whose games aren't written in JavaScript use `p2p_room.js` through a bridge: a small
 JavaScript wrapper exposes `host`, `join`, `send` and the room's events on `window`, and the
 engine calls it (a Unity `.jslib` with C#, Godot's `JavaScriptBridge`). The harmony-engines
